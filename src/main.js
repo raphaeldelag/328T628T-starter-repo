@@ -1,219 +1,252 @@
 import './styles.css'
 import * as d3 from 'd3'
-import { annotation } from 'd3-svg-annotation'
 
-const mdColor = "#e7ae34"
-const usColor = "#2b2bb0"
+const fisherColor = '#e87722'
+const otherColor  = '#aaa'
 
-// 1. ACCESS DATA *******************************
-const data = await d3.csv("data/3party-data.csv")
+// 1. ACCESS DATA
+const data = await d3.csv('data/wall_contracts.csv', d => ({
+  fy: +d.fy,
+  era: d.era,
+  vendor: d.vendor,
+  amount_millions: +d.amount_millions,
+  fisher: d.fisher === 'true',
+  description: d.description
+}))
 
-// 2. DRAW CANVAS  *******************************
-// const margin = {
-//   top: 50,
-//   right: 30,
-//   bottom: 50,
-//   left: 20
-// }
-// const width = 800 - margin.left - margin.right
-// const height = 500 - margin.top - margin.bottom
+// 2. DRAW CANVAS
+const margin = { top: 90, right: 40, bottom: 60, left: 70 }
+const width  = 960 - margin.left - margin.right
+const height = 600 - margin.top  - margin.bottom
 
-// const svg = d3.select("svg")
-//   .attr("width", width + margin.left + margin.right)
-//   .attr("height", height + margin.top + margin.bottom)
+const svg = d3.select('svg')
+  .attr('width',  width  + margin.left + margin.right)
+  .attr('height', height + margin.top  + margin.bottom)
 
-// const chart = svg.append("g")
-//   .classed("chart", true)
-//   .attr("transform", `translate(${margin.left}, ${margin.top})`)
+const chart = svg.append('g')
+  .attr('transform', `translate(${margin.left}, ${margin.top})`)
 
-// 3. CREATE X AXIS *******************************
-// const xScale = d3
-//   .scaleBand()
-//   .domain(data.map(d => +d.election))
-//   .range([0, width])
-//   .padding(0.4)
+// 3. X AXIS
+const xScale = d3.scaleLinear()
+  .domain([2016.5, 2025.8])
+  .range([0, width])
 
-// const xAxis = chart
-//   .append("g")
-//   .attr("transform", `translate(0, ${height})`)
-//   .classed("x-axis", true)
-//   .call(d3.axisBottom(xScale))
-//     .append("text")
-//       .attr("text-anchor", "center")
-//       .attr("fill", "black")
-//       .attr("font-size", "1.25em")
-//       .attr("x", (width / 2))
-//       .attr("y", 40)
-//       .text("Election Year")
+chart.append('g')
+  .attr('transform', `translate(0, ${height})`)
+  .call(d3.axisBottom(xScale).tickFormat(d => `FY${d}`).ticks(8))
+  .call(g => g.select('.domain').remove())
+  .call(g => g.selectAll('text').attr('font-family', 'Inter').attr('font-size', '0.88em'))
 
-// 4. CREATE Y AXIS *******************************
-// const yScale = d3
-//   .scaleLinear()
-//   // .domain([0, d3.max(data, d => +d.p_share_us)])
-//   .domain([0, 20])
-//   .range([height, 0])
+// 4. Y AXIS
+const yMax = d3.max(data, d => d.amount_millions)
+const yScale = d3.scaleLinear()
+  .domain([0, yMax * 1.15])
+  .range([height, 0])
 
-// const yAxis = chart
-//   .append("g")
-//   .attr("transform", `translate(0, 0)`)
-//   .classed("y-axis", true)
-//   .call(
-//     d3.axisLeft(yScale)
-//       .tickValues([0, 5, 10, 15, 20])
-//       .tickFormat(d => d % 10 === 0 ? d : "")
-//   )
-//     .append("text")
-//       .attr("text-anchor", "start")
-//       .attr("fill", "black")
-//       .attr("font-size", "1.25em")
-//       .attr("x", -20)
-//       .attr("y", -10)
-//       .text("Percent of popular vote to 3rd Party")
+chart.append('g')
+  .call(d3.axisLeft(yScale).tickFormat(d => {
+    if (d === 0) return '$0'
+    if (d >= 1000) return `$${d / 1000}B`
+    return `$${d}M`
+  }).ticks(6))
+  .call(g => g.select('.domain').remove())
+  .call(g => g.selectAll('text').attr('font-family', 'Inter').attr('font-size', '0.88em'))
 
-// 5. DRAW DATA    *******************************
-// const mdBars = chart.selectAll(".bar")
-//   .data(data)
-//   .join("rect")
-//   .classed("mdBar", true)
-//   .attr("x", d => xScale(+d.election))
-//   .attr("y", d => yScale(+d.p_share_md))
-//   .attr("width", xScale.bandwidth() / 2)
-//   .attr("height", d => height - yScale(+d.p_share_md))
-//   .attr("fill", mdColor)
-//   .attr("opacity", 0.7)
-//   .attr("id", d => `mdBar-${d.election}`)
+// unit note — pinned to top-left inside chart area
+chart.append('text')
+  .attr('x', 2)
+  .attr('y', 14)
+  .attr('text-anchor', 'start')
+  .attr('font-family', 'Inter')
+  .attr('font-size', '0.72em')
+  .attr('fill', '#bbb')
+  .text('↑ value of contract award')
 
-// const usBars = chart.selectAll(".bar2")
-//   .data(data)
-//   .join("rect")
-//   .classed("usBar", true)
-//   .attr("x", d => xScale(+d.election) + xScale.bandwidth() / 2)
-//   .attr("y", d => yScale(+d.p_share_us))
-//   .attr("width", xScale.bandwidth() / 2)
-//   .attr("height", d => height - yScale(+d.p_share_us))
-//   .attr("fill", usColor)
-//   .attr("opacity", 0.7)
-//   .attr("id", d => `usBar-${d.election}`)
+// gridlines
+chart.append('g')
+  .call(d3.axisLeft(yScale).ticks(6).tickSize(-width).tickFormat(''))
+  .call(g => g.select('.domain').remove())
+  .call(g => g.selectAll('line').attr('stroke', 'rgba(42,37,32,0.07)'))
 
-// 6. ADD INTERACTIVITY  *******************************
-// let tooltipData = null
-// function filterTooltipData(d, barType) {
-//   const election = +d.election
-//   const vote_share = barType === "mdBar" ? +d.p_share_md : +d.p_share_us
-//   const geography = barType === "mdBar" ? "Maryland" : "United States"
-//   const color = barType === "mdBar" ? mdColor : usColor
-//   tooltipData = {
-//     election: election,
-//     vote_share: vote_share,
-//     geography: geography,
-//     color: color
-//   }
-// }
+// 5. ERA PORTRAITS
+const defs = svg.append('defs')
 
-// function positionTooltip(event) {
-//   const [x, y] = d3.pointer(event)
-//   tooltip
-//     .style("left", `${x + margin.left}px`)
-//     .style("top", `${y}px`)
-// }
 
-// const tooltip = d3.select("#tooltip")
-//   .data([tooltipData])
-//   .style("position", "absolute")
-//   .style("background", "rgb(255, 255, 255)")
-//   .style("color", "black")
-//   .style("z-index", "10")
-//   .style("display", "none")
-//   .style("padding", "8px")
-//   .style("border", "1px solid #939393")
-//   .style("drop-shadow", "0 6px 24px rgba(20, 27, 59, 0.79)")
+const bR = 30
+defs.append('clipPath').attr('id', 'clip-bust')
+  .append('circle').attr('r', bR)
 
-// d3.selectAll([...mdBars.nodes(), ...usBars.nodes()])
-//   .attr("cursor", "pointer")
-//   .on("mouseover", function(event, d) {
-//     const targetBar = d3.select(this)
-//     const targetBarType = targetBar.attr("class")
+const eraRegions = [
+  { label: 'TRUMP 1', midX: (xScale(2016.5) + xScale(2021.5)) / 2, img: 'trump1', scale: 1   },
+  { label: 'BIDEN',   midX: (xScale(2021.5) + xScale(2024.5)) / 2, img: 'biden',  scale: 1   },
+  { label: 'TRUMP 2', midX: (xScale(2024.5) + xScale(2025.8)) / 2, img: 'trump2', scale: 1   },
+]
 
-//     filterTooltipData(d, targetBarType)
-//     tooltip
-//       .style("display", "block")
-//       .html(`
-//         <strong style="color: ${tooltipData.color}; font-weight: bold;">${tooltipData.geography}</strong>
-//         <br>
-//         Election: ${tooltipData.election}
-//         <br>
-//         Vote Share: ${tooltipData.vote_share}%
-//       `)
+eraRegions.forEach(({ label, midX, img, scale }) => {
+  const gx = margin.left + midX
+  const gy = margin.top - 46
+  const g = svg.append('g').attr('transform', `translate(${gx}, ${gy})`)
+  const s = bR * scale
 
-//     positionTooltip(event)
+  g.append('image')
+    .attr('href', `./images/${img}.jpg`)
+    .attr('x', -s).attr('y', -s)
+    .attr('width', s * 2).attr('height', s * 2)
+    .attr('clip-path', 'url(#clip-bust)')
+    .attr('preserveAspectRatio', 'xMidYMid slice')
 
-//     targetBar.attr("opacity", 1)
-//   })
-//   .on("mousemove", function(event) {
-//     positionTooltip(event)
-//   })
-//   .on("mouseout", function(event, d) {
-//     d3.select(this)
-//       .attr("opacity", 0.7)
-//     tooltip.style("display", "none")
-//   })
+  g.append('circle').attr('r', bR)
+    .attr('fill', 'none')
+    .attr('stroke', 'rgba(42,37,32,0.18)')
+    .attr('stroke-width', 1)
 
-// 7. ANNOTATIONS   *******************************
-// Based on this custom annotations library: https://d3-annotation.susielu.com/
-// const annotations = [
-//   {
-//     note: {
-//       title: "Ross Perot",
-//       label: "won over 14% of the Maryland vote as an independent candidate in 1992.",
-//       wrap: 400,  // size
+  g.append('text')
+    .attr('y', bR + 13)
+    .attr('text-anchor', 'middle')
+    .attr('font-family', 'Inter')
+    .attr('font-size', '0.62em')
+    .attr('letter-spacing', '0.1em')
+    .attr('fill', '#9a8878')
+    .text(label)
+})
 
-//     },
-//     connector: {
-//       end: "none",        
-//       type: "line",       
-//       points: 1,           
-//       lineType : "horizontal"
-//     },
-//     color: mdColor,
-//     x: xScale(1992) + xScale.bandwidth() / 2,
-//     y: yScale(data[0].p_share_md),
-//     dy: 0,
-//     dx: 100
-//   }
-// ]
-  
-// const makeAnnotations = annotation()
-//   .annotations(annotations)
-    
-// chart.append("g")
-//   .call(makeAnnotations)
-//   .attr("z-index", "-1")
+// Era dividers
+;[2021.5, 2024.5].forEach(x => {
+  chart.append('line')
+    .attr('x1', xScale(x)).attr('x2', xScale(x))
+    .attr('y1', 0).attr('y2', height)
+    .attr('stroke', 'rgba(42,37,32,0.18)')
+    .attr('stroke-width', 1)
+    .attr('stroke-dasharray', '4 3')
+})
 
-// 8. LEGEND  *******************************
-// const legend = svg.append("g")
-//   .classed("legend", true)
-//   .attr("transform", `translate(0, 0)`)
+// 6. DRAW DOTS — gray first, Fisher on top
+chart.selectAll('.dot-bg')
+  .data(data.filter(d => !d.fisher))
+  .join('circle')
+  .classed('dot-bg', true)
+  .attr('cx', d => xScale(d.fy))
+  .attr('cy', d => yScale(d.amount_millions))
+  .attr('r', 6)
+  .attr('fill', otherColor)
+  .attr('opacity', 0.55)
+  .attr('stroke', 'rgba(255,255,255,0.8)')
+  .attr('stroke-width', 1)
 
-// legend.append("rect")
-//   .attr("x", 0)
-//   .attr("y", 0)
-//   .attr("width", 15)
-//   .attr("height", 15)
-//   .attr("fill", mdColor)
+chart.selectAll('.dot-fisher')
+  .data(data.filter(d => d.fisher))
+  .join('circle')
+  .classed('dot-fisher', true)
+  .attr('cx', d => xScale(d.fy))
+  .attr('cy', d => yScale(d.amount_millions))
+  .attr('r', 9)
+  .attr('fill', fisherColor)
+  .attr('stroke', 'rgba(255,255,255,0.9)')
+  .attr('stroke-width', 2)
 
-// legend.append("text")
-//   .attr("x", 25)
-//   .attr("y", 12)
-//   .text("Maryland")
+// Biden gap annotation
+const bidenMidX = (xScale(2021.5) + xScale(2024.5)) / 2
+const bidenG = chart.append('g')
+  .attr('transform', `translate(${bidenMidX}, ${height * 0.65})`)
 
-// legend.append("rect")
-//   .attr("x", 110)
-//   .attr("y", 0)
-//   .attr("width", 15)
-//   .attr("height", 15)
-//   .attr("fill", usColor)
+bidenG.append('text')
+  .attr('text-anchor', 'middle')
+  .attr('font-family', 'Inter')
+  .attr('font-weight', '600')
+  .attr('font-size', '0.75em')
+  .attr('fill', '#aaa')
+  .text('Freeze')
 
-// legend.append("text")
-//   .attr("x", 135)
-//   .attr("y", 12)
-//   .text("United States")
+bidenG.append('text')
+  .attr('text-anchor', 'middle')
+  .attr('font-family', 'Inter')
+  .attr('font-size', '0.68em')
+  .attr('fill', '#bbb')
+  .attr('dy', '1.4em')
+  .text('Biden halts new awards on day one *')
+
+bidenG.append('text')
+  .attr('text-anchor', 'middle')
+  .attr('font-family', 'Inter')
+  .attr('font-size', '0.65em')
+  .attr('fill', '#ccc')
+  .attr('dy', '2.7em')
+  .text('No Fisher contracts, FY2022–2024')
+
+
+// 7. ANNOTATIONS — headline + subheadline
+const fisherLabels = [
+  {
+    fy: 2020, amount: 962.9,
+    headline: '$963 million',
+    sub1: '42 miles of primary barrier',
+    sub2: 'Peak of Trump 1 — Tucson, AZ',
+    anchor: 'end', dx: -16, dy: -18
+  },
+  {
+    fy: 2025, amount: 1225.3,
+    headline: '$1.23 billion',
+    sub1: "Fisher's biggest single award",
+    sub2: 'Fisher returns — El Centro, CA',
+    anchor: 'end', dx: -16, dy: -18
+  },
+]
+
+fisherLabels.forEach(({ fy, amount, headline, sub1, sub2, anchor, dx, dy }) => {
+  const cx = xScale(fy)
+  const cy = yScale(amount)
+
+  chart.append('line')
+    .attr('x1', cx - 9).attr('y1', cy - 5)
+    .attr('x2', cx + dx).attr('y2', cy + dy + 10)
+    .attr('stroke', fisherColor)
+    .attr('stroke-width', 0.75)
+    .attr('opacity', 0.4)
+
+  const g = chart.append('g')
+    .attr('transform', `translate(${cx + dx}, ${cy + dy})`)
+
+  g.append('text')
+    .attr('text-anchor', anchor)
+    .attr('font-family', 'Inter')
+    .attr('font-weight', '700')
+    .attr('font-size', '0.82em')
+    .attr('fill', fisherColor)
+    .text(headline)
+
+  g.append('text')
+    .attr('text-anchor', anchor)
+    .attr('font-family', 'Inter')
+    .attr('font-size', '0.68em')
+    .attr('fill', '#666')
+    .attr('dy', '1.3em')
+    .text(sub1)
+
+  g.append('text')
+    .attr('text-anchor', anchor)
+    .attr('font-family', 'Inter')
+    .attr('font-size', '0.68em')
+    .attr('fill', '#999')
+    .attr('dy', '2.5em')
+    .text(sub2)
+})
+
+// 8. LEGEND
+const legendItems = [
+  { label: 'FISHER SAND & GRAVEL', color: fisherColor, r: 6 },
+  { label: 'OTHER CONTRACTOR',     color: otherColor,  r: 4 },
+]
+
+const legend = svg.append('g')
+  .attr('transform', `translate(${margin.left + width - 320}, ${margin.top + height + 46})`)
+
+legendItems.forEach((item, i) => {
+  const g = legend.append('g').attr('transform', `translate(${i * 170}, 0)`)
+  g.append('circle').attr('r', item.r).attr('fill', item.color)
+  g.append('text')
+    .attr('x', 11).attr('y', 4)
+    .attr('font-family', 'Inter').attr('font-size', '0.62em')
+    .attr('letter-spacing', '0.05em').attr('fill', '#555')
+    .text(item.label)
+})
+
